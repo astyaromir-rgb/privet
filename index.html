@@ -157,6 +157,18 @@
     gap: 8px;
   }
   .win-body { padding: 8px 10px; }
+  .win-x {
+    background: none;
+    border: none;
+    color: #fff;
+    font-family: Tahoma, Arial, sans-serif;
+    font-weight: 700;
+    font-size: 13px;
+    line-height: 1;
+    padding: 0 2px;
+    cursor: pointer;
+  }
+  .win-x:hover { color: #ff0; }
   .btn {
     display: inline-block;
     margin-top: 8px;
@@ -589,20 +601,31 @@
     ["СИГНАЛ ПОТЕРЯН", "оно всё ещё передаёт", "ПРИНЯТЬ"],
     ["ПОСЛЕДНИЙ ШАНС", "у тебя 7 секунд", "УСПЕТЬ"]
   ];
-  var shuffled = winData.slice().sort(function () { return Math.random() - 0.5; });
-  for (var w = 0; w < shuffled.length; w++) {
-    var row = shuffled[w];
+  var MAX_WINS = 45;
+  var winSeq = 0;
+  function spawnWin(row) {
     var box = document.createElement("div");
     box.className = "win";
     box.style.left = rand(1, 68) + "%";
     box.style.top = rand(7, 74) + "%";
     box.style.animationDelay = (-rand(0, 1.2)).toFixed(2) + "s";
-    box.style.zIndex = String(21 + w);
+    box.style.zIndex = String(21 + (winSeq % 900));
+    winSeq++;
     var bar = document.createElement("div");
     bar.className = "win-bar";
-    bar.textContent = row[0];
-    var closeX = document.createElement("span");
+    var titleSpan = document.createElement("span");
+    titleSpan.textContent = row[0];
+    bar.appendChild(titleSpan);
+    var closeX = document.createElement("button");
+    closeX.type = "button";
+    closeX.className = "win-x";
     closeX.textContent = "✕";
+    closeX.setAttribute("aria-label", "закрыть окно");
+    closeX.addEventListener("pointerdown", function (ev) { ev.stopPropagation(); });
+    closeX.addEventListener("click", function (ev) {
+      ev.stopPropagation();
+      if (box.parentNode) box.parentNode.removeChild(box);
+    });
     bar.appendChild(closeX);
     var body = document.createElement("div");
     body.className = "win-body";
@@ -611,12 +634,25 @@
     btn.className = "btn";
     btn.href = "#";
     btn.textContent = row[2];
+    btn.addEventListener("click", function (ev) {
+      ev.preventDefault();
+      btn.textContent = pick(["ЕЩЁ РАЗ", "НЕ НАЖИМАТЬ", "ОНО ЗДЕСЬ", "ПРИВЕТ", "БЕСПЛАТНО", "☠", "УЖЕ ПОЗДНО", "0%"]);
+      boom();
+      scare();
+    });
     body.appendChild(document.createElement("br"));
     body.appendChild(btn);
     box.appendChild(bar);
     box.appendChild(body);
+    if (wins.children.length >= MAX_WINS) {
+      wins.removeChild(wins.firstChild);
+    }
     wins.appendChild(box);
+    makeDraggable(box);
   }
+  var shuffled = winData.slice().sort(function () { return Math.random() - 0.5; });
+  for (var w = 0; w < shuffled.length; w++) spawnWin(shuffled[w]);
+  setInterval(function () { spawnWin(pick(winData)); }, 1000);
 
   // 7. вспышка и большой испуг
   var flash = document.getElementById("flash");
@@ -632,16 +668,6 @@
     document.body.appendChild(s);
     setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 260);
   }
-
-  // кнопки-обманки
-  document.querySelectorAll(".btn").forEach(function (b) {
-    b.addEventListener("click", function (ev) {
-      ev.preventDefault();
-      b.textContent = pick(["ЕЩЁ РАЗ", "НЕ НАЖИМАТЬ", "ОНО ЗДЕСЬ", "ПРИВЕТ", "БЕСПЛАТНО", "☠", "УЖЕ ПОЗДНО", "0%"]);
-      boom();
-      scare();
-    });
-  });
 
   // 8. счётчик посетителей
   var visits = 0;

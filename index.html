@@ -86,8 +86,12 @@
     position: absolute;
     line-height: 1;
     user-select: none;
+    pointer-events: auto;
+    cursor: grab;
+    touch-action: none;
   }
   .em.anim { animation: bug 3s ease-in-out infinite alternate; }
+  .em.dragging { cursor: grabbing; outline: 3px dashed #ff0; z-index: 9600; }
   @keyframes bug {
     from { transform: translate(0, 0) rotate(-25deg) scale(1); }
     to { transform: translate(30px, -22px) rotate(35deg) scale(1.5); }
@@ -137,8 +141,11 @@
     pointer-events: auto;
     max-width: 245px;
     z-index: 20;
+    cursor: grab;
+    touch-action: none;
     animation: winblink 1.2s steps(2) infinite;
   }
+  .win.dragging { cursor: grabbing; outline: 3px dashed #ff0; z-index: 9600 !important; }
   @keyframes winblink { 50% { box-shadow: 6px 6px 0 #000, 0 0 22px 8px #f00; } }
   .win-bar {
     background: linear-gradient(90deg, #4a0000, #b00000);
@@ -374,12 +381,43 @@
     white-space: nowrap;
   }
 
+  /* 100 твинслопов: картинки скачут на каждый бит */
+  .slop {
+    position: absolute;
+    border: 2px solid #f0f;
+    transform-origin: center;
+    animation: slopBeat .4615s linear infinite;
+  }
+  @keyframes slopBeat {
+    0%, 100% { transform: scale(.75) rotate(-14deg) translateY(0); }
+    50% { transform: scale(1.8) rotate(16deg) translateY(-16px); }
+  }
+
+  /* кнопка звука */
+  #soundbtn {
+    position: fixed;
+    bottom: 44px;
+    right: 12px;
+    z-index: 9760;
+    font-family: Impact, "Arial Black", sans-serif;
+    font-size: 18px;
+    background: #ff0;
+    color: #000;
+    border: 3px solid #000;
+    padding: 8px 14px;
+    cursor: pointer;
+    pointer-events: auto;
+    touch-action: manipulation;
+    animation: banner .8s steps(2) infinite;
+  }
+
   @media (max-width: 600px) {
     .strip { font-size: 24px; }
     .win { transform: scale(.78); transform-origin: top left; }
     #countdown { font-size: 12px; }
     #visits { font-size: 12px; }
     #badges { display: none; }
+    #soundbtn { font-size: 14px; padding: 6px 10px; bottom: 38px; }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -392,6 +430,7 @@
 <div id="noise" class="layer" aria-hidden="true"></div>
 <div id="stripes" class="layer" aria-hidden="true"></div>
 <div id="pics" class="layer" aria-hidden="true"></div>
+<div id="slops" class="layer" aria-hidden="true"></div>
 <div id="emoji" class="layer" aria-hidden="true"></div>
 <div id="eyes" class="layer" aria-hidden="true"></div>
 <div id="rain" class="layer" aria-hidden="true"></div>
@@ -409,6 +448,7 @@
   <span class="badge">сайт проверен котом 🐈</span>
 </div>
 <div id="bottombanner" aria-hidden="true"><span>🚧 ОСТОРОЖНО: ТУТ ПРИВЕТ 🚧 СКАЧАТЬ БЕСПЛАТНО 🚧 ТЫ 1000000-Й ПОСЕТИТЕЛЬ 🚧 💀🕷👁🩸👻🦇🪦 🚧 ОНО ЗНАЕТ, ЧТО ТЫ НАЖАЛ 🚧</span></div>
+<button id="soundbtn" type="button">🔊 включить твинслоп-бит</button>
 <div id="flash" aria-hidden="true"></div>
 </body>
 <script>
@@ -444,7 +484,7 @@
   var pics = document.getElementById("pics");
   for (var p = 0; p < 60; p++) {
     var img = document.createElement("img");
-    img.className = (p % 6 === 0) ? "pic anim" : "pic";
+    img.className = "pic";
     img.alt = "";
     img.src = PICS[p % PICS.length];
     img.style.width = Math.round(rand(70, 280)) + "px";
@@ -452,27 +492,34 @@
     img.style.top = rand(-12, 92) + "%";
     img.style.setProperty("--r", Math.round(rand(-60, 60)) + "deg");
     img.style.filter = "hue-rotate(" + Math.round(rand(0, 360)) + "deg) saturate(" + rand(1, 3).toFixed(1) + ") contrast(" + rand(.9, 1.6).toFixed(1) + ")";
-    if (p % 6 === 0) {
-      img.style.animationDuration = rand(1.0, 2.8).toFixed(1) + "s";
-      img.style.animationDelay = (-rand(0, 3)).toFixed(1) + "s";
-    }
     img.style.opacity = rand(0.55, 0.95).toFixed(2);
     pics.appendChild(img);
+  }
+
+  // 2b. 100 твинслопов — картинки скачут на каждый бит (130 bpm)
+  var slops = document.getElementById("slops");
+  for (var sc = 0; sc < 100; sc++) {
+    var sl = document.createElement("img");
+    sl.className = "slop";
+    sl.alt = "";
+    sl.draggable = false;
+    sl.src = PICS[sc % PICS.length];
+    sl.style.width = Math.round(rand(30, 64)) + "px";
+    sl.style.left = rand(-2, 96) + "%";
+    sl.style.top = rand(-2, 94) + "%";
+    sl.style.opacity = rand(0.7, 1).toFixed(2);
+    slops.appendChild(sl);
   }
 
   // 3. рассыпанные эмодзи
   var emojiLayer = document.getElementById("emoji");
   for (var e = 0; e < 520; e++) {
     var sp = document.createElement("span");
-    sp.className = (e % 8 === 0) ? "em anim" : "em";
+    sp.className = "em";
     sp.textContent = pick(EMOJIS);
     sp.style.left = rand(-2, 99) + "%";
     sp.style.top = rand(-2, 99) + "%";
     sp.style.fontSize = Math.round(rand(14, 86)) + "px";
-    if (e % 8 === 0) {
-      sp.style.animationDuration = rand(1.2, 5).toFixed(1) + "s";
-      sp.style.animationDelay = (-rand(0, 4)).toFixed(1) + "s";
-    }
     sp.style.filter = "hue-rotate(" + Math.round(rand(0, 360)) + "deg)";
     emojiLayer.appendChild(sp);
   }
@@ -647,6 +694,144 @@
 
   // 13. стартовая вспышка
   setTimeout(boom, 600);
+
+  // 14. перетаскивание окон и смайликов
+  var dragEl = null, dragDX = 0, dragDY = 0;
+  function makeDraggable(el) {
+    el.addEventListener("pointerdown", function (ev) {
+      if (ev.button !== 0) return;
+      dragEl = el;
+      var r = el.getBoundingClientRect();
+      dragDX = ev.clientX - r.left;
+      dragDY = ev.clientY - r.top;
+      el.style.left = r.left + "px";
+      el.style.top = r.top + "px";
+      el.classList.add("dragging");
+      try { el.setPointerCapture(ev.pointerId); } catch (err) {}
+      ev.preventDefault();
+    });
+  }
+  document.querySelectorAll(".win, .em").forEach(makeDraggable);
+  document.addEventListener("pointermove", function (ev) {
+    if (!dragEl) return;
+    var x = ev.clientX - dragDX;
+    var y = ev.clientY - dragDY;
+    var w = dragEl.offsetWidth || 40;
+    var h = dragEl.offsetHeight || 40;
+    if (x < 30 - w) x = 30 - w;
+    if (y < 30 - h) y = 30 - h;
+    if (x > window.innerWidth - 30) x = window.innerWidth - 30;
+    if (y > window.innerHeight - 30) y = window.innerHeight - 30;
+    dragEl.style.left = x + "px";
+    dragEl.style.top = y + "px";
+  });
+  function dropDrag() {
+    if (dragEl) dragEl.classList.remove("dragging");
+    dragEl = null;
+  }
+  document.addEventListener("pointerup", dropDrag);
+  document.addEventListener("pointercancel", dropDrag);
+
+  // 15. звук твинслопа: фонк-бит 130 bpm через Web Audio (без внешних файлов)
+  var soundBtn = document.getElementById("soundbtn");
+  var actx = null, noiseBuf = null, soundOn = false, schedTimer = null;
+  var nextNoteTime = 0, stepIdx = 0;
+  var BPM = 130, beatLen = 60 / BPM, sixteenth = beatLen / 4;
+  var bassLine = [82.41, 82.41, 98.0, 110.0, 82.41, 82.41, 73.42, 61.74];
+
+  function makeNoise() {
+    var len = Math.floor(actx.sampleRate * 0.05);
+    var buf = actx.createBuffer(1, len, actx.sampleRate);
+    var d = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    return buf;
+  }
+  function kick(t) {
+    var o = actx.createOscillator(), g = actx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(160, t);
+    o.frequency.exponentialRampToValueAtTime(42, t + 0.14);
+    g.gain.setValueAtTime(0.85, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+    o.connect(g); g.connect(actx.destination);
+    o.start(t); o.stop(t + 0.3);
+  }
+  function bell(t) {
+    var o = actx.createOscillator(), g = actx.createGain(), f = actx.createBiquadFilter();
+    o.type = "triangle";
+    o.frequency.setValueAtTime(2300, t);
+    f.type = "highpass"; f.frequency.setValueAtTime(1500, t);
+    g.gain.setValueAtTime(0.2, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+    o.connect(f); f.connect(g); g.connect(actx.destination);
+    o.start(t); o.stop(t + 0.11);
+  }
+  function hat(t) {
+    if (!noiseBuf) return;
+    var src = actx.createBufferSource(), g = actx.createGain(), f = actx.createBiquadFilter();
+    src.buffer = noiseBuf;
+    f.type = "bandpass"; f.frequency.setValueAtTime(9000, t);
+    g.gain.setValueAtTime(0.18, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
+    src.connect(f); f.connect(g); g.connect(actx.destination);
+    src.start(t);
+  }
+  function bass(t, freq, dur) {
+    var o = actx.createOscillator(), g = actx.createGain(), f = actx.createBiquadFilter();
+    o.type = "sawtooth";
+    o.frequency.setValueAtTime(freq, t);
+    f.type = "lowpass"; f.frequency.setValueAtTime(650, t);
+    g.gain.setValueAtTime(0.2, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(f); f.connect(g); g.connect(actx.destination);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+  function scheduler() {
+    if (!actx || !soundOn) return;
+    while (nextNoteTime < actx.currentTime + 0.12) {
+      var s = stepIdx % 16;
+      if (s % 4 === 0) {
+        kick(nextNoteTime);
+        bass(nextNoteTime, bassLine[Math.floor(stepIdx / 4) % bassLine.length], sixteenth * 3.6);
+      }
+      if (s === 2 || s === 10) bell(nextNoteTime);
+      if (s % 4 === 2) hat(nextNoteTime);
+      nextNoteTime += sixteenth;
+      stepIdx++;
+    }
+  }
+  function startSound() {
+    if (soundOn) return;
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) { soundBtn.textContent = "звук не поддержан"; return; }
+      if (!actx) { actx = new Ctx(); noiseBuf = makeNoise(); }
+      if (actx.state === "suspended") actx.resume();
+      soundOn = true;
+      nextNoteTime = actx.currentTime + 0.06;
+      stepIdx = 0;
+      scheduler();
+      schedTimer = setInterval(scheduler, 40);
+      soundBtn.textContent = "🔊 звук: вкл — жми, чтобы выкл";
+    } catch (err) {
+      soundOn = false;
+      soundBtn.textContent = "звук не запустился";
+    }
+  }
+  function stopSound() {
+    soundOn = false;
+    if (schedTimer) { clearInterval(schedTimer); schedTimer = null; }
+    if (actx && actx.state === "running") { try { actx.suspend(); } catch (e2) {} }
+    soundBtn.textContent = "🔇 звук: выкл — жми, чтобы вкл";
+  }
+  soundBtn.addEventListener("click", function (ev) {
+    ev.stopPropagation();
+    if (soundOn) stopSound(); else startSound();
+  });
+  document.addEventListener("pointerdown", function (ev) {
+    if (ev.target && ev.target.closest && ev.target.closest("#soundbtn")) return;
+    if (!soundOn) startSound();
+  }, { once: true });
 })();
 </script>
 </html>
